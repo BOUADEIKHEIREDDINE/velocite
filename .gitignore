@@ -1,0 +1,17 @@
+# Environnement virtuel
+.venv/
+
+# Artefacts produits par la chaîne (régénérés par prepare / train / evaluate)
+models/
+data/processed/
+metrics.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Éditeurs / système
+.vscode/
+.idea/
+.DS_Store
