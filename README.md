@@ -89,13 +89,12 @@ retenue (chaque correction est faite dans l'étape du TP indiquée).
 
 ### 1. Les métriques changent à chaque exécution
 
-**Constat.** Trois exécutions de la chaîne `prepare → train → evaluate`, sans rien modifier :
+**Constat.** Deux exécutions de la chaîne `prepare → train → evaluate`, sans rien modifier :
 
 | Exécution | accuracy | f1 | roc_auc |
 |---|---|---|---|
 | 1 | 0.8364 | 0.6615 | 0.9051 |
 | 2 | 0.8030 | 0.6131 | 0.8559 |
-| 3 (`prepare` puis `evaluate`, **sans** `train`) | 0.9145 | 0.8160 | 0.9724 |
 
 **Causes (il y en a deux).**
 
@@ -108,11 +107,6 @@ retenue (chaque correction est faite dans l'étape du TP indiquée).
 
 Les graines existent pourtant dans `params.yaml` (`prepare.seed` et `train.seed`), mais **le
 code ne les lit jamais**.
-
-**Effet aggravant.** L'exécution 3 montre un piège : en relançant `prepare` sans relancer
-`train`, l'ancien modèle est évalué sur un nouveau jeu de test qui contient des lignes qu'il a
-vues à l'entraînement (fuite de données). Le score grimpe à 0.97 de ROC AUC alors que le
-modèle n'est pas meilleur, et rien ne le signale.
 
 **Correction (étape 3).** Lire les graines dans `params.yaml` et les passer en `random_state`
 à `train_test_split` et à `RandomForestClassifier` ; un script `run.sh` enchaîne toujours les
@@ -161,8 +155,8 @@ exactement comme un modèle à 0.95.
 
 **Cause.** Pas de seuil de qualité, pas de test sur le modèle (les tests de l'API sont des
 squelettes « skipped »), pas d'intégration continue pour lancer les tests, et des étapes lancées
-à la main, dans n'importe quel ordre (voir l'exécution 3 du défaut n° 1). L'absence de graine
-aggrave le problème : quand les métriques varient de 0.86 à 0.97 d'une exécution à l'autre, on
+à la main, dans n'importe quel ordre. L'absence de graine
+aggrave le problème : quand les métriques varient de 0.86 à 0.91 d'une exécution à l'autre, on
 ne peut pas distinguer un vrai recul du hasard.
 
 **Correction (étapes 4 et 5).** Seuils minimums de ROC AUC et de F1 dans `params.yaml`
