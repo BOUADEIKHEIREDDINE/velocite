@@ -83,93 +83,82 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 
 ## Défauts trouvés
 
-Le prototype « marche sur le PC du data scientist », mais nous l'avons lancé plusieurs fois et
-interrogé avec les questions du cours. Voici les défauts trouvés, leur cause et la correction
-retenue (chaque correction est faite dans l'étape du TP indiquée).
+On a lancé le prototype plusieurs fois et testé l'API avec des valeurs bizarres. Voilà ce
+qu'on a trouvé.
 
-### 1. Les métriques changent à chaque exécution
+### 1. Les métriques changent à chaque fois
 
-**Constat.** Deux exécutions de la chaîne `prepare → train → evaluate`, sans rien modifier :
+On a lancé `prepare → train → evaluate` deux fois de suite sans rien toucher :
 
 | Exécution | accuracy | f1 | roc_auc |
 |---|---|---|---|
 | 1 | 0.8364 | 0.6615 | 0.9051 |
 | 2 | 0.8030 | 0.6131 | 0.8559 |
 
-**Causes (il y en a deux).**
+Pas les mêmes résultats. Il y a deux raisons :
 
-- `src/prepare.py` : `train_test_split` est appelé **sans `random_state`**. Le découpage
-  entraînement / test change à chaque exécution, donc le modèle n'est jamais évalué sur le même
-  jeu de test.
-- `src/train.py` : `RandomForestClassifier` est créé **sans `random_state`**. La forêt tire
-  au hasard les lignes de chaque arbre (bootstrap) et les variables candidates à chaque nœud :
-  même sur le même découpage, on obtient une forêt différente à chaque fois.
+- dans `src/prepare.py`, `train_test_split` n'a pas de `random_state`, donc le découpage
+  train / test change à chaque fois ;
+- dans `src/train.py`, le `RandomForestClassifier` n'a pas de `random_state` non plus, donc
+  même avec le même découpage la forêt est différente (les arbres sont tirés au hasard).
 
-Les graines existent pourtant dans `params.yaml` (`prepare.seed` et `train.seed`), mais **le
-code ne les lit jamais**.
+Le pire c'est que les graines sont déjà dans `params.yaml` (`seed: 42`), mais le code ne les
+lit jamais.
 
-**Correction (étape 3).** Lire les graines dans `params.yaml` et les passer en `random_state`
-à `train_test_split` et à `RandomForestClassifier` ; un script `run.sh` enchaîne toujours les
-étapes dans le bon ordre. Deux `./run.sh` de suite doivent donner exactement les mêmes métriques.
+**Solution :** lire les graines dans `params.yaml` et les passer en `random_state` aux deux
+endroits, et un `run.sh` qui lance tout dans le bon ordre. Deux `./run.sh` de suite doivent
+donner les mêmes métriques.
 
-### 2. L'installation ne sera pas la même dans six mois, ni sur une autre machine
+### 2. Dans six mois ou sur un autre PC, ça ne s'installera pas pareil
 
-**Constat.** `requirements.txt` liste les paquets **sans version** (`pandas`, `scikit-learn`…) :
-`pip install` prend la dernière version disponible le jour de l'installation.
+Dans `requirements.txt` il n'y a aucune version (`pandas`, `scikit-learn`…). Donc `pip install`
+prend la dernière version du jour. Dans six mois scikit-learn ou pandas auront changé, les
+résultats peuvent être différents ou le code peut carrément casser. Et rien ne vérifie non plus
+que `releves.csv` n'a pas été modifié.
 
-**Cause.** Aucune version n'est épinglée, et rien ne vérifie que les données sont celles
-attendues. Dans six mois, une nouvelle version de scikit-learn, numpy ou pandas peut changer les
-résultats, voire casser le code (API modifiée, modèle `pickle` illisible). Un `releves.csv`
-modifié passerait aussi inaperçu.
+**Solution :**
+- épingler toutes les versions avec `==` dans `requirements.txt` (on les récupère avec
+  `pip freeze`) ;
+- vérifier l'empreinte md5 de `data/raw/releves.csv` avant d'entraîner ;
+- en plus, Docker avec `python:3.12-slim` : tout le monde a le même Python et le même système.
+  Mais Docker seul ne suffit pas : sans versions épinglées, le `pip install` dans le Dockerfile
+  prendrait quand même les dernières versions au moment du build.
 
-**Correction (étape 3).** Versions épinglées avec `==` dans `requirements.txt` ; empreinte md5
-de `data/raw/releves.csv` vérifiée par `run.sh` avant l'entraînement.
+### 3. L'API plante ou répond n'importe quoi
 
-### 3. L'API plante ou accepte des relevés absurdes
-
-**Constat.**
-
-| Requête envoyée à `/predict` | Ce qui se passe | Ce qui devrait se passer |
+| Ce qu'on envoie à `/predict` | Ce qui se passe | Ce qui devrait se passer |
 |---|---|---|
-| `"meteo": "neige"` | **500 Internal Server Error** : `KeyError: 'neige'` dans `preparer()` | **422** : valeur refusée, avec le champ en cause |
-| `"heure": 25` | **200 OK** et une prédiction (`{"risque": 0.622, "vide_dans_1h": true}`) | **422** : l'heure doit être entre 0 et 23 |
+| `"meteo": "neige"` | **500** (`KeyError: 'neige'` dans `preparer()`) | **422** |
+| `"heure": 25` | **200** avec une prédiction (`{"risque": 0.622, "vide_dans_1h": true}`) | **422** |
 
-**Cause.** Le schéma Pydantic `Releve` de `app/main.py` est trop permissif : `meteo`,
-`jour_semaine` et `evenement_arena` sont de simples `str`, et `heure`, `velos_dispo`,
-`vacances_scolaires`, `jour_ferie` des `int` sans bornes. Une valeur inconnue fait planter
-l'encodage : l'API répond 500, comme si le serveur avait un bug, alors que c'est le client qui
-s'est trompé. Une valeur hors domaine passe sans erreur, et la forêt « range » l'heure 25 avec
-23 : l'API renvoie une prédiction **fausse, en silence**. C'est le cas le plus dangereux, car
-personne ne s'en rend compte.
+Le schéma `Releve` dans `app/main.py` accepte n'importe quel texte pour `meteo`, `jour_semaine`
+et `evenement_arena`, et n'importe quel entier pour `heure`, `velos_dispo`, etc.
 
-**Correction (étape 6).** Valider les entrées dans `Releve` : `Literal[...]` pour les valeurs
-catégorielles, `Field(ge=..., le=...)` pour les bornes (heure de 0 à 23, vélos de 0 à 35,
-indicateurs 0 ou 1), et refus des champs inconnus. FastAPI renvoie alors un 422 qui indique le
-champ invalide. Des tests pytest vérifient ces cas.
+Pour `neige`, l'API plante et renvoie 500 alors que c'est le client qui a envoyé une mauvaise
+valeur, pas le serveur qui a un bug. Pour `heure: 25` c'est encore pire : l'API répond
+normalement avec une prédiction qui n'a aucun sens, et personne ne le voit.
+
+**Solution :** valider les entrées dans `Releve` avec `Literal[...]` pour les valeurs texte et
+`Field(ge=..., le=...)` pour les bornes (heure 0-23, vélos 0-35, 0 ou 1 pour vacances et férié),
+et refuser les champs en trop. FastAPI renvoie alors un 422 qui dit quel champ est faux. On
+ajoute des tests pytest pour ces cas.
 
 ### 4. Rien n'empêche de livrer un modèle moins bon
 
-**Constat.** `evaluate.py` calcule les métriques et les écrit dans `metrics.json`, mais
-**personne ne les vérifie**. Un modèle à 0.60 de ROC AUC serait enregistré et servi par l'API
-exactement comme un modèle à 0.95.
+`evaluate.py` écrit les métriques dans `metrics.json` et c'est tout. Personne ne les regarde.
+Un modèle à 0.60 de ROC AUC serait livré pareil qu'un modèle à 0.95. Il n'y a pas de seuil, pas
+de test sur le modèle (les tests de l'API sont vides), pas de CI, et on lance les étapes à la
+main. Et sans graine, quand les métriques bougent de 0.86 à 0.91 toutes seules, on ne peut même
+pas savoir si un modèle est vraiment moins bon ou si c'est le hasard.
 
-**Cause.** Pas de seuil de qualité, pas de test sur le modèle (les tests de l'API sont des
-squelettes « skipped »), pas d'intégration continue pour lancer les tests, et des étapes lancées
-à la main, dans n'importe quel ordre. L'absence de graine
-aggrave le problème : quand les métriques varient de 0.86 à 0.91 d'une exécution à l'autre, on
-ne peut pas distinguer un vrai recul du hasard.
+**Solution :** des seuils minimum de ROC AUC et de F1 dans `params.yaml`, `run.sh` qui s'arrête
+si le modèle est en dessous, des tests pytest (données, seuil, API), et une CI GitHub Actions
+qui lance `./run.sh` et `pytest` à chaque push et pull request.
 
-**Correction (étapes 4 et 5).** Seuils minimums de ROC AUC et de F1 dans `params.yaml`
-(justifiés à partir des métriques reproductibles) ; `run.sh` s'arrête en erreur si le modèle
-est en dessous ; tests pytest sur les données, la porte de qualité et l'API ; un workflow
-GitHub Actions lance `./run.sh` et `pytest` à chaque push et à chaque pull request.
+### 5. `/health` ne donne pas la version
 
-### 5. `/health` ne dit pas quelle version répond
+`/health` renvoie juste `{"status": "ok"}`. On ne sait pas quelle version tourne, donc
+impossible de vérifier un passage de la v1.1.0 à la v1.0.0 par exemple.
 
-**Constat.** `/health` renvoie seulement `{"status": "ok"}`.
-
-**Cause.** Le projet n'a aucune notion de version : impossible de savoir quelle version du
-service est en production, ni de prouver un retour en arrière.
-
-**Correction (étapes 6 et 7).** Un fichier `VERSION` lu par l'API et renvoyé par `/health` ;
-`CHANGELOG.md` et étiquettes Git `v1.0.0` / `v1.1.0`.
+**Solution :** un fichier `VERSION` lu par l'API et renvoyé dans `/health`, plus un
+`CHANGELOG.md` et des tags Git `v1.0.0` / `v1.1.0`.
