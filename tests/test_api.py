@@ -1,16 +1,10 @@
-"""Tests de l'API : SQUELETTE À COMPLÉTER (étape 4 du TP).
-
-À lancer après l'entraînement : l'API charge models/model.pkl à son démarrage.
-Lancer : pytest tests/test_api.py -v   (depuis la racine du projet)
-"""
+"""Tests de l'API (lancer après ./run.sh : l'API charge models/model.pkl)."""
 import sys
 
 import pytest
 
-sys.path.insert(0, ".")          # pour que « from app.main import app » fonctionne
+sys.path.insert(0, ".")
 
-# Un relevé valide : sortie de concert, mardi soir de pluie, 3 vélos restants.
-# Pour fabriquer un cas invalide : RELEVE | {"meteo": "neige"}
 RELEVE = {"heure": 22, "jour_semaine": "mardi", "vacances_scolaires": 0, "jour_ferie": 0,
           "meteo": "pluie", "temperature": 9.5, "velos_dispo": 3,
           "evenement_arena": "concert"}
@@ -18,7 +12,6 @@ RELEVE = {"heure": 22, "jour_semaine": "mardi", "vacances_scolaires": 0, "jour_f
 
 @pytest.fixture(scope="module")
 def api():
-    """Un faux client HTTP qui appelle l'API sans lancer uvicorn."""
     from fastapi.testclient import TestClient
 
     from app.main import app
@@ -29,19 +22,33 @@ def test_health(api):
     reponse = api.get("/health")
     assert reponse.status_code == 200
     assert reponse.json()["status"] == "ok"
+    assert reponse.json()["version"] == open("VERSION").read().strip()
 
 
 def test_predict(api):
-    # TODO : envoyer RELEVE à /predict (api.post(..., json=...)),
-    # vérifier le code 200 et que le risque est entre 0 et 1
-    pytest.skip("à compléter")
+    reponse = api.post("/predict", json=RELEVE)
+    assert reponse.status_code == 200
+    corps = reponse.json()
+    assert 0 <= corps["risque"] <= 1
+    assert isinstance(corps["vide_dans_1h"], bool)
 
 
 def test_refuse_une_meteo_inconnue(api):
-    # TODO : RELEVE avec "meteo": "neige" doit être refusé avec le code 422
-    # (avec le kit de départ, l'API répond 500 : c'est un défaut à corriger dans app/main.py)
-    pytest.skip("à compléter")
+    assert api.post("/predict", json=RELEVE | {"meteo": "neige"}).status_code == 422
 
 
-# TODO : d'autres cas invalides (heure 25, velos_dispo négatif, champ inconnu…).
-# Astuce : @pytest.mark.parametrize évite d'écrire un test par cas.
+@pytest.mark.parametrize("champ, valeur", [
+    ("heure", 25), ("heure", -1), ("velos_dispo", -3), ("velos_dispo", 36),
+    ("jour_semaine", "funday"), ("evenement_arena", "match"), ("vacances_scolaires", 2),
+])
+def test_refuse_une_valeur_invalide(api, champ, valeur):
+    assert api.post("/predict", json=RELEVE | {champ: valeur}).status_code == 422
+
+
+def test_refuse_un_champ_inconnu(api):
+    assert api.post("/predict", json=RELEVE | {"pluie_mm": 3}).status_code == 422
+
+
+def test_refuse_un_champ_manquant(api):
+    incomplet = {k: v for k, v in RELEVE.items() if k != "heure"}
+    assert api.post("/predict", json=incomplet).status_code == 422
