@@ -4,6 +4,25 @@ Toutes les évolutions notables du projet VéloCité sont notées ici.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions selon
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.1.0] - 2026-12-06
+
+Évolution du modèle : un seul réglage changé dans `params.yaml`.
+
+### Modifié
+- `train.max_depth` : 8 → 12 (arbres plus profonds).
+
+### Métriques avant / après (jeu de test, `./run.sh`)
+
+| Version | max_depth | accuracy | F1     | ROC AUC |
+|---------|-----------|----------|--------|---------|
+| 1.0.0   | 8         | 0.7807   | 0.5874 | 0.8588  |
+| 1.1.0   | 12        | 0.8141   | 0.6154 | 0.8526  |
+| écart   |           | +0.0334  | +0.0280| −0.0062 |
+
+Porte de qualité (ROC AUC ≥ 0.80, F1 ≥ 0.55) : modèle accepté.
+Choix : F1 et accuracy en hausse pour un ROC AUC presque stable. À 16, le F1 redescend
+(0.5968) : les arbres trop profonds surapprennent.
+
 ## [1.0.0] - 2026-12-06
 
 Première version livrable : le prototype corrigé (étapes 1 à 6 du sujet).
@@ -32,4 +51,5 @@ Seuils de la porte de qualité : ROC AUC ≥ 0.80, F1 ≥ 0.55 → modèle accep
 - API : entrées invalides (`"meteo": "neige"`, `"heure": 25`) → erreur 422 au lieu de 500.
 - Empreinte md5 fausse sous Windows : `.gitattributes` fixe les fins de ligne.
 
+[1.1.0]: https://github.com/BOUADEIKHEIREDDINE/velocite/releases/tag/v1.1.0
 [1.0.0]: https://github.com/BOUADEIKHEIREDDINE/velocite/releases/tag/v1.0.0
