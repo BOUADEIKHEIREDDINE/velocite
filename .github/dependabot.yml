@@ -1,0 +1,12 @@
+# Dependabot : ouvre une pull request quand une dépendance a une nouvelle version.
+# La CI relance alors ./run.sh et pytest : on ne fusionne que si tout reste vert.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
