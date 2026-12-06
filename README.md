@@ -237,6 +237,8 @@ code de sortie : 1
 - **Dependabot** (`.github/dependabot.yml`) : chaque semaine, GitHub vérifie `requirements.txt` et
   les actions du workflow, et ouvre une pull request si une version plus récente existe. La CI la
   teste avant qu'on la fusionne, donc les versions restent épinglées sans prendre de retard.
+  Dès son activation, Dependabot a ouvert 5 PR (#9 à #13) ; on ne les fusionne pas avant le rendu
+  pour garder les versions, et donc les métriques, de la v1.0.0.
 - **Image non-root** (`USER velocite` dans le `Dockerfile`) : si l'API est compromise, l'attaquant
   n'a pas les droits root dans le conteneur. Preuve :
 
