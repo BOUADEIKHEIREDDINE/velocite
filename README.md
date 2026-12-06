@@ -261,9 +261,28 @@ Les deux versions sont des étiquettes Git (`v1.0.0`, `v1.1.0`) et des images Do
 
 ```console
 $ ./run.sh && cat metrics.json
-{"accuracy":0.8141,"f1":0.6154,"roc_auc":0.8526}
+Données OK : data/raw/releves.csv (md5 085c66ad831a5ad760de91d04b73a920)
+train : (1075, 9) test : (269, 9)
+Modèle enregistré dans models/model.pkl
+{'accuracy': 0.8141, 'f1': 0.6154, 'roc_auc': 0.8526}
+Porte de qualité OK
+{
+  "accuracy": 0.8141,
+  "f1": 0.6154,
+  "roc_auc": 0.8526
+}
+
 $ ./run.sh && cat metrics.json
-{"accuracy":0.8141,"f1":0.6154,"roc_auc":0.8526}
+Données OK : data/raw/releves.csv (md5 085c66ad831a5ad760de91d04b73a920)
+train : (1075, 9) test : (269, 9)
+Modèle enregistré dans models/model.pkl
+{'accuracy': 0.8141, 'f1': 0.6154, 'roc_auc': 0.8526}
+Porte de qualité OK
+{
+  "accuracy": 0.8141,
+  "f1": 0.6154,
+  "roc_auc": 0.8526
+}
 ```
 
 **La v1.1.0 est-elle meilleure ?** Oui pour notre usage : le F1 gagne 0.028 (on repère plus
