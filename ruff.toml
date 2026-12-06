@@ -1,0 +1,7 @@
+# Configuration de ruff (linter Python), lancé par pre-commit et par la CI.
+target-version = "py312"
+line-length = 110
+
+[lint]
+# E : style (pycodestyle) · F : erreurs probables (pyflakes, ex. import inutilisé) · I : ordre des imports
+select = ["E", "F", "I"]

@@ -1,0 +1,38 @@
+# Publication : à chaque étiquette v* (ex. v1.1.0), construit l'image et la publie sur
+# GitHub Container Registry : ghcr.io/bouadeikheireddine/velocite:<version>
+# Le jeton automatique GITHUB_TOKEN suffit : aucun autre secret.
+name: Publication GHCR
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Connexion à ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Construire l'image (relance run.sh, donc md5 + porte de qualité)
+        run: |
+          IMAGE=ghcr.io/$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')/velocite
+          VERSION=$(cat VERSION)
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            -t "$IMAGE:$VERSION" .
+
+      - name: Vérifier que l'étiquette Git et le fichier VERSION concordent
+        run: test "${GITHUB_REF_NAME}" = "v${VERSION}"
+
+      - name: Publier
+        run: docker push "$IMAGE:$VERSION"

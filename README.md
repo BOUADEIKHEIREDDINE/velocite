@@ -60,7 +60,8 @@ app/main.py                API FastAPI (/health avec la version, /predict avec e
 tests/                     tests pytest : données, porte de qualité, API
 Dockerfile, compose.yaml   image python:3.12-slim (non-root) et service avec healthcheck
 VERSION, CHANGELOG.md      version livrée et historique des versions (métriques avant / après)
-.github/                   CI GitHub Actions et Dependabot
+.github/                   CI (lint + tests), publication GHCR, Dependabot
+ruff.toml, .pre-commit-config.yaml, requirements-dev.txt   lint (bonus)
 ```
 
 ## Tout relancer depuis un poste neuf (Python 3.12)
@@ -299,4 +300,23 @@ $ curl -s http://127.0.0.1:8000/health
 ```console
 $ docker compose exec api whoami
 velocite
+```
+
+- **ruff + pre-commit** (`ruff.toml`, `.pre-commit-config.yaml`) : ruff repère les erreurs
+  probables (import inutilisé, variable non définie) et les fautes de style avant chaque
+  `git commit`, et la CI a un job « Lint » qui refait `ruff check .` sur une machine neuve.
+  Installation, une fois par poste :
+
+```bash
+pip install -r requirements-dev.txt
+pre-commit install          # ruff se lance ensuite à chaque git commit
+pre-commit run --all-files  # ruff check....Passed
+```
+
+- **Publication sur GHCR** (`.github/workflows/publish.yml`) : à chaque étiquette `v*`, GitHub
+  construit l'image et la publie sur GitHub Container Registry, avec le jeton automatique
+  `GITHUB_TOKEN` (aucun autre secret). L'image apparaît dans l'onglet « Packages » du dépôt :
+
+```bash
+docker pull ghcr.io/bouadeikheireddine/velocite:1.1.0
 ```

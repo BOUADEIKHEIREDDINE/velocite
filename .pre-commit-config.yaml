@@ -1,0 +1,7 @@
+# pre-commit : lance ruff avant chaque `git commit`. Installation, une fois par poste :
+#   pip install -r requirements-dev.txt && pre-commit install
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
