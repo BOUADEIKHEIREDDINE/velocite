@@ -71,9 +71,35 @@ Pas besoin d'installer Python : l'image utilise `python:3.12-slim` et les versio
 relance la chaîne pendant le build (vérification md5, entraînement, seuils).
 
 ```bash
-docker build -t velocite .
-docker run --rm -p 8000:8000 velocite   # puis http://127.0.0.1:8000/docs
+VERSION=$(cat VERSION) docker compose up -d --build   # image velocite:<VERSION>
+docker compose ps                                     # attendre « healthy »
 ```
+
+`compose.yaml` ajoute un **healthcheck** : toutes les 10 s, Docker appelle `/health` dans le
+conteneur (avec Python, car `python:3.12-slim` n'a pas `curl`). Après 3 échecs, le service passe
+`unhealthy`.
+
+```console
+$ docker compose ps
+NAME             IMAGE            COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+velocite-api-1   velocite:1.0.0   "uvicorn app.main:ap…"   api       25 seconds ago   Up 25 seconds (healthy)   0.0.0.0:8000->8000/tcp
+
+$ curl -s http://127.0.0.1:8000/health
+{"status":"ok","version":"1.0.0"}
+
+$ # sortie de concert, mardi 22h, pluie, 3 vélos restants
+$ curl -s -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+  -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"pluie","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
+{"risque":0.74,"vide_dans_1h":true}
+
+$ # même relevé avec "meteo": "neige" -> refusé
+$ curl -s -w "\nHTTP %{http_code}\n" -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+  -d '{"heure":22,"jour_semaine":"mardi","vacances_scolaires":0,"jour_ferie":0,"meteo":"neige","temperature":9.5,"velos_dispo":3,"evenement_arena":"concert"}'
+{"detail":[{"type":"literal_error","loc":["body","meteo"],"msg":"Input should be 'soleil', 'nuageux' or 'pluie'","input":"neige","ctx":{"expected":"'soleil', 'nuageux' or 'pluie'"}}]}
+HTTP 422
+```
+
+Arrêter : `docker compose down`.
 
 ## Utilisation (toujours depuis la racine du projet)
 
@@ -205,3 +231,18 @@ Preuve que `run.sh` s'arrête (seuil ROC AUC monté exprès à 0.95) :
 {'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
 PORTE DE QUALITÉ : modèle refusé -> roc_auc 0.8588 < 0.95
 code de sortie : 1
+
+## Bonus
+
+- **Dependabot** (`.github/dependabot.yml`) : chaque semaine, GitHub vérifie `requirements.txt` et
+  les actions du workflow, et ouvre une pull request si une version plus récente existe. La CI la
+  teste avant qu'on la fusionne, donc les versions restent épinglées sans prendre de retard.
+  Dès son activation, Dependabot a ouvert 5 PR (#9 à #13) ; on ne les fusionne pas avant le rendu
+  pour garder les versions, et donc les métriques, de la v1.0.0.
+- **Image non-root** (`USER velocite` dans le `Dockerfile`) : si l'API est compromise, l'attaquant
+  n'a pas les droits root dans le conteneur. Preuve :
+
+```console
+$ docker compose exec api whoami
+velocite
+```
