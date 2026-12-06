@@ -1,5 +1,7 @@
 # VéloCité : la station de vélos de l'Accor Arena sera-t-elle vide dans l'heure ?
 
+[![CI](https://github.com/BOUADEIKHEIREDDINE/velocite/actions/workflows/ci.yml/badge.svg)](https://github.com/BOUADEIKHEIREDDINE/velocite/actions/workflows/ci.yml)
+
 TP maison du cours MLOps (aivancity, PGE3), **en binôme**. **Version de départ** : le prototype
 d'un data scientist, qui « marche sur son PC ». À vous d'en faire un service
 reproductible, testé, intégré en continu, conteneurisé et livré en **deux versions** (consignes :
