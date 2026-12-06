@@ -10,3 +10,7 @@ train:
 
 data:
   md5: 085c66ad831a5ad760de91d04b73a920
+
+evaluate:
+  min_roc_auc: 0.80
+  min_f1: 0.55
