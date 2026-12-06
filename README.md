@@ -2,10 +2,12 @@
 
 [![CI](https://github.com/BOUADEIKHEIREDDINE/velocite/actions/workflows/ci.yml/badge.svg)](https://github.com/BOUADEIKHEIREDDINE/velocite/actions/workflows/ci.yml)
 
-TP maison du cours MLOps (aivancity, PGE3), **en binôme**. **Version de départ** : le prototype
-d'un data scientist, qui « marche sur son PC ». À vous d'en faire un service
-reproductible, testé, intégré en continu, conteneurisé et livré en **deux versions** (consignes :
-`tp-maison-velocite.html`). À rendre le **dimanche 6 décembre 2026 à 23h59**, sur Blackboard : le **projet en ZIP** + le lien du **dépôt GitHub public**.
+TP maison du cours MLOps (aivancity, PGE3), **en binôme : Kheireddine BOUADI et Mohamed BEN AMOR**.
+
+Un data scientist nous a confié son prototype, qui « marche sur son PC ». Nous en avons fait un
+vrai service : versionné dans Git, reproductible (graines, versions épinglées, md5), testé avec
+une porte de qualité, vérifié par une CI, conteneurisé (Docker + compose) et livré en deux
+versions étiquetées, `v1.0.0` et `v1.1.0`.
 
 ## Le cas
 
@@ -51,19 +53,31 @@ src/prepare.py             encodage + découpage -> data/processed/
 src/train.py               entraînement -> models/model.pkl
 src/evaluate.py            évaluation -> metrics.json
 src/predict.py             prédiction sur un CSV
-app/main.py                API FastAPI (/health, /predict)
-tests/                     tests pytest (test_api.py : squelette à compléter)
+src/verifier_donnees.py    vérifie l'empreinte md5 des données brutes
+src/qualite.py             porte de qualité (seuils de params.yaml)
+run.sh                     enchaîne md5 -> prepare -> train -> evaluate -> porte de qualité
+app/main.py                API FastAPI (/health avec la version, /predict avec entrées validées)
+tests/                     tests pytest : données, porte de qualité, API
+Dockerfile, compose.yaml   image python:3.12-slim (non-root) et service avec healthcheck
+VERSION, CHANGELOG.md      version livrée et historique des versions (métriques avant / après)
+.github/                   CI GitHub Actions et Dependabot
 ```
 
-## Installation (Python 3.12 conseillé)
+## Tout relancer depuis un poste neuf (Python 3.12)
 
 ```bash
+git clone https://github.com/BOUADEIKHEIREDDINE/velocite.git
+cd velocite
 python -m venv .venv
 source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
+./run.sh                           # md5 -> prepare -> train -> evaluate -> porte de qualité
+pytest                             # tests données, porte de qualité et API
 ```
 
-Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
+`./run.sh` affiche les métriques et s'arrête (code 1) si le modèle passe sous les seuils.
+Sous Windows, lancez-le depuis Git Bash ou WSL. Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte (le contrôle de
+`run.sh` est fait en Python, il marche partout).
 
 ### Ou avec Docker
 
@@ -101,15 +115,11 @@ HTTP 422
 
 Arrêter : `docker compose down`.
 
-## Utilisation (toujours depuis la racine du projet)
+## Utilisation (toujours depuis la racine du projet, après `./run.sh`)
 
 ```bash
-python src/prepare.py
-python src/train.py
-python src/evaluate.py
-python src/predict.py data/raw/releves.csv
-pytest                             # tests données, porte de qualité et API
-uvicorn app.main:app --port 8000   # puis http://127.0.0.1:8000/docs
+python src/predict.py data/raw/releves.csv   # prédictions sur un CSV
+uvicorn app.main:app --port 8000             # API sans Docker, puis http://127.0.0.1:8000/docs
 ```
 
 Exemple : sortie de concert, un mardi soir de pluie, 3 vélos restants :
@@ -228,9 +238,12 @@ Dans `params.yaml` : **ROC AUC ≥ 0.80** et **F1 ≥ 0.55**. La v1.1.0 obtient
 
 Preuve que `run.sh` s'arrête (seuil ROC AUC monté exprès à 0.95) :
 
+```console
+$ ./run.sh; echo "code de sortie : $?"
 {'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
 PORTE DE QUALITÉ : modèle refusé -> roc_auc 0.8588 < 0.95
 code de sortie : 1
+```
 
 ## Versions : v1.0.0 et v1.1.0
 
@@ -279,7 +292,7 @@ $ curl -s http://127.0.0.1:8000/health
   les actions du workflow, et ouvre une pull request si une version plus récente existe. La CI la
   teste avant qu'on la fusionne, donc les versions restent épinglées sans prendre de retard.
   Dès son activation, Dependabot a ouvert 5 PR (#9 à #13) ; on ne les fusionne pas avant le rendu
-  pour garder les versions, et donc les métriques, de la v1.0.0.
+  pour garder les versions, et donc les métriques, de la v1.1.0.
 - **Image non-root** (`USER velocite` dans le `Dockerfile`) : si l'API est compromise, l'attaquant
   n'a pas les droits root dans le conteneur. Preuve :
 
