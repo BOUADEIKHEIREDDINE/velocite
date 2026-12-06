@@ -108,7 +108,7 @@ python src/prepare.py
 python src/train.py
 python src/evaluate.py
 python src/predict.py data/raw/releves.csv
-pytest                             # test_api.py : 2 tests « skipped » à compléter
+pytest                             # tests données, porte de qualité et API
 uvicorn app.main:app --port 8000   # puis http://127.0.0.1:8000/docs
 ```
 
@@ -215,8 +215,8 @@ Windows, Mac, Linux et dans la CI.
 
 ## Seuils de qualité
 
-Dans `params.yaml` : **ROC AUC ≥ 0.80** et **F1 ≥ 0.55**. Le modèle actuel obtient
-0.8588 et 0.5874.
+Dans `params.yaml` : **ROC AUC ≥ 0.80** et **F1 ≥ 0.55**. La v1.1.0 obtient
+0.8526 et 0.6154 (la v1.0.0 : 0.8588 et 0.5874).
 
 - **ROC AUC 0.80** : un modèle au hasard fait 0.5. À 0.80, le modèle classe bien les
   heures à risque devant les heures calmes dans 4 cas sur 5.
@@ -231,6 +231,47 @@ Preuve que `run.sh` s'arrête (seuil ROC AUC monté exprès à 0.95) :
 {'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
 PORTE DE QUALITÉ : modèle refusé -> roc_auc 0.8588 < 0.95
 code de sortie : 1
+
+## Versions : v1.0.0 et v1.1.0
+
+Les deux versions sont des étiquettes Git (`v1.0.0`, `v1.1.0`) et des images Docker
+(`velocite:1.0.0`, `velocite:1.1.0`). Le détail est dans le [`CHANGELOG.md`](CHANGELOG.md).
+
+| Version | max_depth | accuracy | F1     | ROC AUC |
+|---------|-----------|----------|--------|---------|
+| 1.0.0   | 8         | 0.7807   | 0.5874 | 0.8588  |
+| 1.1.0   | 12        | 0.8141   | 0.6154 | 0.8526  |
+
+**Les métriques ne changent plus** : deux `./run.sh` de suite (v1.1.0), même résultat, et
+`git status` reste propre.
+
+```console
+$ ./run.sh && cat metrics.json
+{"accuracy":0.8141,"f1":0.6154,"roc_auc":0.8526}
+$ ./run.sh && cat metrics.json
+{"accuracy":0.8141,"f1":0.6154,"roc_auc":0.8526}
+```
+
+**La v1.1.0 est-elle meilleure ?** Oui pour notre usage : le F1 gagne 0.028 (on repère plus
+d'heures où la station se vide) pour un ROC AUC qui ne perd que 0.006 et reste au-dessus du seuil.
+**La garderiez-vous en service ?** Oui : la porte de qualité l'accepte, et si elle déçoit,
+on revient à `velocite:1.0.0` en une commande, comme ci-dessous.
+
+**Passer d'une version à l'autre** (construire avec `git checkout v1.0.0 && docker build -t velocite:1.0.0 .`,
+idem pour `v1.1.0`) :
+
+```console
+$ docker run -d --rm --name velocite -p 8000:8000 velocite:1.1.0
+a474904ebeee
+$ curl -s http://127.0.0.1:8000/health
+{"status":"ok","version":"1.1.0"}
+$ docker stop velocite
+velocite
+$ docker run -d --rm --name velocite -p 8000:8000 velocite:1.0.0
+4403b5bf163c
+$ curl -s http://127.0.0.1:8000/health
+{"status":"ok","version":"1.0.0"}
+```
 
 ## Bonus
 
