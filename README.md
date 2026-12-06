@@ -65,6 +65,16 @@ pip install -r requirements.txt
 
 Sur Mac, `md5sum` n'existe pas : `md5 -r fichier` donne la même empreinte.
 
+### Ou avec Docker
+
+Pas besoin d'installer Python : l'image utilise `python:3.12-slim` et les versions épinglées, et
+relance la chaîne pendant le build (vérification md5, entraînement, seuils).
+
+```bash
+docker build -t velocite .
+docker run --rm -p 8000:8000 velocite   # puis http://127.0.0.1:8000/docs
+```
+
 ## Utilisation (toujours depuis la racine du projet)
 
 ```bash

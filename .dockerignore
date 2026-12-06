@@ -1,0 +1,15 @@
+# Ce qui ne doit pas entrer dans l'image
+.git/
+.github/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+
+# Artefacts régénérés par ./run.sh pendant le build
+models/
+data/processed/
+metrics.json
