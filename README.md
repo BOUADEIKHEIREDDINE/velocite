@@ -164,3 +164,34 @@ impossible de vérifier un passage de la v1.1.0 à la v1.0.0 par exemple.
 
 **Solution :** un fichier `VERSION` lu par l'API et renvoyé dans `/health`, plus un
 `CHANGELOG.md` et des tags Git `v1.0.0` / `v1.1.0`.
+
+### 6. Sous Windows, l'empreinte md5 des données est fausse
+
+Sous Windows, Git convertit par défaut les fins de ligne en CRLF au moment du clone
+(`core.autocrlf=true`). `releves.csv` change donc d'octets, et son md5 devient
+`c655588fcf8c9c27a3b72892c76ab9fc` au lieu de `085c66ad831a5ad760de91d04b73a920` :
+`run.sh` s'arrête alors que les données sont bonnes. Même problème pour `run.sh`
+(`set: pipefail\r`).
+
+**Solution :** un fichier `.gitattributes` qui interdit la conversion pour les `.csv`
+(`-text`) et force des fins de ligne LF pour les `.sh`. Le md5 est alors le même sur
+Windows, Mac, Linux et dans la CI.
+
+## Seuils de qualité
+
+Dans `params.yaml` : **ROC AUC ≥ 0.80** et **F1 ≥ 0.55**. Le modèle actuel obtient
+0.8588 et 0.5874.
+
+- **ROC AUC 0.80** : un modèle au hasard fait 0.5. À 0.80, le modèle classe bien les
+  heures à risque devant les heures calmes dans 4 cas sur 5.
+- **F1 0.55** : la classe « vide » est minoritaire, donc l'accuracy ne suffit pas. Le F1
+  vérifie qu'on détecte vraiment les heures où la station se vide, sans trop de fausses
+  alertes (un camion envoyé pour rien coûte cher).
+- Les seuils sont un peu sous les résultats actuels : un réglage qui dégrade le modèle
+  est bloqué, mais sans échec au moindre petit écart.
+
+Preuve que `run.sh` s'arrête (seuil ROC AUC monté exprès à 0.95) :
+
+{'accuracy': 0.7807, 'f1': 0.5874, 'roc_auc': 0.8588}
+PORTE DE QUALITÉ : modèle refusé -> roc_auc 0.8588 < 0.95
+code de sortie : 1
