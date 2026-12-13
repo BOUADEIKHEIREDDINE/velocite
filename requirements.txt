@@ -23,7 +23,7 @@ Pygments==2.21.0
 pytest==9.2.0
 python-dateutil==4.0.0
 PyYAML==6.0.4
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 scipy==1.18.1
 starlette==1.10.0
 threadpoolctl==3.8.0
